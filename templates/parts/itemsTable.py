@@ -5,7 +5,20 @@ from reportlab.lib.units import inch
 from babel.numbers import format_currency, format_decimal
 
 
-def draw_items_table(items=None, discount=None, tax=None, totalQuantity=None, subTotal=None, discountTotal=None, total=None, currency='USD'):
+def format_packages(packages):
+    """[{count: 45, type: 'Roll'}, ...] -> '45 Roll(s) / 2 Pallet(s)'; '' when empty."""
+    parts = []
+    for p in packages or []:
+        count = p.get('count') or 0
+        if count <= 0:
+            continue
+        count_text = format_decimal(count, '#,##0.##', locale='en_US')
+        kind = (p.get('type') or '').strip()
+        parts.append(f"{count_text} {kind}(s)" if kind else count_text)
+    return ' / '.join(parts)
+
+
+def draw_items_table(items=None, discount=None, tax=None, totalQuantity=None, subTotal=None, discountTotal=None, total=None, currency='USD', packages=None):
     data = [['DESCRIPTION', 'QTY', 'UOM', 'PRICE', 'TOTAL']]
 
     styles = getSampleStyleSheet()
@@ -27,8 +40,13 @@ def draw_items_table(items=None, discount=None, tax=None, totalQuantity=None, su
 
 
     # --- Add total quantity line before discounts/taxes ---
+    # Packages (e.g. "45 Roll(s)") from the packing list, on a second line; hidden when empty
+    totals_text = f"TOTAL WEIGHT: {format_decimal(totalQuantity, '#,##0.000', locale='en_US')}"
+    packages_text = format_packages(packages)
+    if packages_text:
+        totals_text += f"<br/>TOTAL PACKAGES: {packages_text}"
     data.append([
-        Paragraph(f"TOTAL WEIGHT: {format_decimal(totalQuantity, '#,##0.000', locale='en_US')}", bold_right_align_style),
+        Paragraph(totals_text, bold_right_align_style),
         '', '', '', ''
     ])
 
